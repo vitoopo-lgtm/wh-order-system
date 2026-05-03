@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบสั่งสินค้าสาขา — Warehouse Control</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Sarabun','Segoe UI',sans-serif;background:#f0f4f8;color:#1a202c;font-size:15px}
+:root{--primary:#1e40af;--primary-light:#3b82f6;--success:#059669;--danger:#dc2626;--warn:#d97706;--gray:#64748b;--border:#cbd5e1}
+.app{min-height:100vh;display:flex;flex-direction:column}
+.topbar{background:linear-gradient(135deg,#1e3a8a,#1e40af);color:#fff;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 8px rgba(0,0,0,.2);flex-wrap:wrap;gap:8px}
+.topbar-title{font-size:18px;font-weight:700}
+.topbar-sub{font-size:12px;opacity:.8;margin-top:2px}
+.badge{padding:4px 12px;border-radius:20px;font-size:12px;cursor:pointer;font-weight:600;border:none}
+.badge-open{background:#059669;color:#fff}
+.badge-closed{background:#dc2626;color:#fff}
+main{flex:1;padding:20px;max-width:1100px;margin:0 auto;width:100%}
+.card{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:24px;margin-bottom:20px}
+.card-title{font-size:16px;font-weight:700;color:var(--primary);margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:8px;font-size:14px;font-weight:600;border:none;cursor:pointer;transition:.15s}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:var(--primary);color:#fff}.btn-primary:hover:not(:disabled){background:#1e3a8a}
+.btn-success{background:var(--success);color:#fff}.btn-success:hover:not(:disabled){background:#047857}
+.btn-danger{background:var(--danger);color:#fff}.btn-danger:hover:not(:disabled){background:#b91c1c}
+.btn-warn{background:var(--warn);color:#fff}.btn-warn:hover:not(:disabled){background:#b45309}
+.btn-gray{background:#e2e8f0;color:#374151}.btn-gray:hover:not(:disabled){background:#cbd5e1}
+.btn-sm{padding:5px 12px;font-size:13px}
+.form-group{margin-bottom:14px}
+label{display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:5px}
+input,select,textarea{width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;transition:.2s;background:#fff}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary-light);box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+.tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:2px solid var(--border)}
+.tab{padding:8px 18px;border-radius:8px 8px 0 0;font-size:14px;font-weight:600;cursor:pointer;color:var(--gray);border:none;background:transparent;transition:.2s}
+.tab.active{background:var(--primary);color:#fff}
+.tab-content{display:none}.tab-content.active{display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#f1f5f9;padding:9px 10px;text-align:left;font-weight:700;color:#374151;border-bottom:2px solid var(--border);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+tr:hover td{background:#f8fafc}
+.qty-input{width:80px;text-align:center;padding:5px 8px;border:1.5px solid var(--border);border-radius:6px;font-size:14px}
+.qty-input:focus{outline:none;border-color:var(--primary-light)}
+.qty-input.has-value{background:#fefce8;border-color:#ca8a04;font-weight:700}
+.alert{padding:12px 16px;border-radius:8px;font-size:14px;margin-bottom:16px}
+.alert-success{background:#dcfce7;color:#166534;border:1px solid #86efac}
+.alert-danger{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
+.alert-warn{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+.alert-info{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd}
+.status-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.s-open{background:#dcfce7;color:#166534}.s-closed{background:#fee2e2;color:#991b1b}
+.s-submitted{background:#dbeafe;color:#1e40af}.s-empty{background:#f1f5f9;color:#64748b}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.stat-card{background:#fff;border-radius:10px;padding:16px;text-align:center;border:1px solid var(--border)}
+.stat-num{font-size:28px;font-weight:800;color:var(--primary)}
+.stat-label{font-size:12px;color:var(--gray);margin-top:4px}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:#fff;border-radius:14px;padding:28px;max-width:440px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal h2{font-size:18px;font-weight:700;margin-bottom:16px;color:var(--primary)}
+.screen{display:none}.screen.active{display:block}
+.flex{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.flex-between{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.sticky-footer{position:sticky;bottom:0;background:#fff;border-top:2px solid var(--border);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 -2px 8px rgba(0,0,0,.08);flex-wrap:wrap;gap:8px}
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.tag-wh2{background:#dbeafe;color:#1e40af}.tag-wh3{background:#dcfce7;color:#166534}.tag-wh4{background:#fef3c7;color:#92400e}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-overlay{display:none;position:fixed;inset:0;background:rgba(255,255,255,.8);z-index:200;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.loading-overlay.show{display:flex}
+.loading-spinner{width:40px;height:40px;border:4px solid #e2e8f0;border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite}
+@media(max-width:600px){.grid-2,.grid-3{grid-template-columns:1fr}.topbar-title{font-size:15px}main{padding:12px}}
+@media print{.no-print{display:none!important}.topbar{background:#1e40af!important;-webkit-print-color-adjust:exact}body{background:#fff}.card{box-shadow:none;border:1px solid #ddd}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="topbar no-print" id="topbar">
+  <div>
+    <div class="topbar-title">🏭 Warehouse Order System</div>
+    <div class="topbar-sub" id="topbar-sub">ระบบสั่งสินค้าสาขา</div>
+  </div>
+  <div class="flex">
+    <span class="badge badge-open" id="status-badge">กำลังโหลด...</span>
+    <button class="btn btn-gray btn-sm no-print" onclick="goHome()" id="btn-home" style="display:none">🏠 หน้าหลัก</button>
+    <button class="btn btn-warn btn-sm no-print" onclick="showAdminLogin()" id="btn-admin-login" style="display:none">🔐 Admin</button>
+    <button class="btn btn-danger btn-sm no-print" onclick="adminLogout()" id="btn-admin-logout" style="display:none">ออกจากระบบ Admin</button>
+  </div>
+</div>
+
+<!-- HOME -->
+<div class="screen active" id="screen-home">
+<main>
+  <div class="card" style="max-width:480px;margin:40px auto">
+    <div style="text-align:center;margin-bottom:24px">
+      <div style="font-size:52px">🏭</div>
+      <h2 style="font-size:22px;font-weight:800;color:var(--primary);margin:8px 0 4px">ระบบสั่งสินค้าสาขา</h2>
+      <p style="color:var(--gray);font-size:14px">Warehouse Control System</p>
+    </div>
+    <div id="home-status-box" class="alert alert-info" style="text-align:center;margin-bottom:20px">กำลังโหลด...</div>
+    <div class="form-group">
+      <label>เลือกสาขา</label>
+      <select id="branch-select"><option value="">-- กรุณาเลือกสาขา --</option></select>
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;font-size:16px;padding:12px" onclick="openOrderForm()">
+      📋 เปิดใบสั่งสินค้า
+    </button>
+    <div style="text-align:center;margin-top:16px">
+      <a href="#" style="font-size:13px;color:var(--gray)" onclick="showAdminLogin();return false">🔐 เข้าสู่ระบบ Admin</a>
+    </div>
+  </div>
+</main>
+</div>
+
+<!-- ORDER FORM -->
+<div class="screen" id="screen-order">
+<main>
+  <div class="card no-print" style="padding:16px 20px">
+    <div class="flex-between">
+      <div>
+        <div style="font-size:18px;font-weight:700;color:var(--primary)" id="order-branch-title"></div>
+        <div style="font-size:13px;color:var(--gray);margin-top:2px" id="order-info-line"></div>
+      </div>
+      <div class="flex no-print">
+        <button class="btn btn-gray btn-sm" onclick="clearOrderForm()">🗑️ ล้างข้อมูล</button>
+        <button class="btn btn-success" onclick="submitOrder()">✅ ยืนยันส่งออเดอร์</button>
+      </div>
+    </div>
+  </div>
+  <div id="order-closed-msg" class="alert alert-danger" style="display:none">🔒 ขณะนี้ปิดรับออเดอร์ชั่วคราว กรุณาติดต่อ Admin</div>
+  <div class="card">
+    <div class="tabs" id="wh-tabs">
+      <button class="tab active" onclick="switchWH('WH-2',this)">🗄️ WH-2 ของแห้ง</button>
+      <button class="tab" onclick="switchWH('WH-3',this)">❄️ WH-3 ห้องเย็น</button>
+      <button class="tab" onclick="switchWH('WH-4',this)">🍱 WH-4 แปรรูป</button>
+    </div>
+    <div id="wh-WH-2" class="tab-content active"></div>
+    <div id="wh-WH-3" class="tab-content"></div>
+    <div id="wh-WH-4" class="tab-content"></div>
+  </div>
+  <div class="sticky-footer no-print">
+    <div>
+      <span style="font-size:13px;color:var(--gray)">รายการที่สั่ง:</span>
+      <span style="font-weight:700;color:var(--primary);margin-left:6px" id="order-item-count">0 รายการ</span>
+    </div>
+    <div>
+      <span style="font-size:13px;color:var(--gray)">ยอดรวม:</span>
+      <span style="font-weight:800;font-size:16px;color:#059669;margin-left:6px" id="order-total">฿0.00</span>
+    </div>
+    <button class="btn btn-success" onclick="submitOrder()">✅ ยืนยันส่งออเดอร์</button>
+  </div>
+</main>
+</div>
+
+<!-- SUCCESS -->
+<div class="screen" id="screen-success">
+<main>
+  <div class="card" style="max-width:500px;margin:60px auto;text-align:center">
+    <div style="font-size:60px;margin-bottom:12px">✅</div>
+    <h2 style="color:#059669;font-size:22px;font-weight:800">ส่งออเดอร์สำเร็จ!</h2>
+    <p id="success-msg" style="color:var(--gray);margin:12px 0 20px;font-size:15px"></p>
+    <div style="background:#f8fafc;border-radius:8px;padding:14px;margin-bottom:20px;text-align:left;max-height:340px;overflow-y:auto" id="success-summary"></div>
+    <div class="flex" style="justify-content:center;gap:12px">
+      <button class="btn btn-gray" onclick="printPage()">🖨️ พิมพ์ใบสั่ง</button>
+      <button class="btn btn-primary" onclick="goHome()">🏠 กลับหน้าหลัก</button>
+    </div>
+  </div>
+</main>
+</div>
+
+<!-- ADMIN -->
+<div class="screen" id="screen-admin">
+<main>
+  <div class="grid-3" style="margin-bottom:20px">
+    <div class="stat-card"><div class="stat-num" id="stat-orders">0</div><div class="stat-label">สาขาส่งออเดอร์แล้ว</div></div>
+    <div class="stat-card"><div class="stat-num" id="stat-items">0</div><div class="stat-label">SKU ที่มีการสั่ง</div></div>
+    <div class="stat-card"><div class="stat-num" id="stat-value">฿0</div><div class="stat-label">มูลค่ารวมทุกสาขา</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">⚙️ ตั้งค่าระบบ</div>
+    <div class="flex" style="gap:16px;flex-wrap:wrap;align-items:flex-start">
+      <div>
+        <div style="font-size:13px;color:var(--gray);margin-bottom:6px">สถานะรับออเดอร์</div>
+        <div class="flex">
+          <button class="btn btn-success" id="btn-open-orders" onclick="setOrderStatus(true)">🟢 เปิดรับออเดอร์</button>
+          <button class="btn btn-danger" id="btn-close-orders" onclick="setOrderStatus(false)">🔴 ปิดรับออเดอร์</button>
+        </div>
+      </div>
+      <div style="flex:1;min-width:220px">
+        <div style="font-size:13px;color:var(--gray);margin-bottom:6px">หมายเหตุ / รอบการสั่ง</div>
+        <div class="flex">
+          <input type="text" id="admin-remark" placeholder="เช่น รอบส่ง 5 พ.ค. 2569" style="flex:1">
+          <button class="btn btn-primary btn-sm" onclick="saveRemark()">บันทึก</button>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:13px;color:var(--gray);margin-bottom:6px">Export / ล้างข้อมูล</div>
+        <div class="flex">
+          <button class="btn btn-warn btn-sm" onclick="exportExcel()">📊 Excel</button>
+          <button class="btn btn-gray btn-sm" onclick="window.print()">🖨️ Print</button>
+          <button class="btn btn-danger btn-sm" onclick="clearAllOrders()">🗑️ ล้างทั้งหมด</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      📋 เลขที่ใบสั่งรายสาขา
+      <button class="btn btn-gray btn-sm" onclick="toggleOrderNums()">แสดง/ซ่อน</button>
+    </div>
+    <div id="order-nums-section">
+      <div style="font-size:13px;color:var(--gray);margin-bottom:10px">Admin สามารถแก้ไขเลขที่ใบสั่งของแต่ละสาขาได้</div>
+      <div id="order-nums-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px"></div>
+      <button class="btn btn-primary btn-sm" style="margin-top:12px" onclick="saveAllOrderNums()">💾 บันทึกเลขที่ทั้งหมด</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📦 ออเดอร์รายสาขา</div>
+    <div id="branch-orders-list" style="overflow-x:auto"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      📊 สรุปยอดรวมทุกสาขา
+      <div class="flex no-print">
+        <select id="summary-wh-filter" onchange="renderSummaryTable()" style="width:140px">
+          <option value="all">ทุกคลัง</option>
+          <option value="WH-2">WH-2 ของแห้ง</option>
+          <option value="WH-3">WH-3 ห้องเย็น</option>
+          <option value="WH-4">WH-4 แปรรูป</option>
+        </select>
+        <input type="text" id="summary-search" placeholder="🔍 ค้นหาสินค้า..." style="width:180px" oninput="renderSummaryTable()">
+      </div>
+    </div>
+    <div id="summary-table-container" style="overflow-x:auto"></div>
+  </div>
+</main>
+</div>
+
+<!-- MODAL: ADMIN LOGIN -->
+<div class="modal-overlay" id="modal-admin-login">
+  <div class="modal">
+    <h2>🔐 เข้าสู่ระบบ Admin</h2>
+    <div class="form-group">
+      <label>รหัสผ่าน Admin</label>
+      <input type="password" id="admin-pass-input" placeholder="กรอกรหัสผ่าน" onkeydown="if(event.key==='Enter')doAdminLogin()">
+    </div>
+    <div id="admin-login-error" class="alert alert-danger" style="display:none"></div>
+    <div class="flex" style="justify-content:flex-end;gap:8px;margin-top:8px">
+      <button class="btn btn-gray" onclick="closeModal('modal-admin-login')">ยกเลิก</button>
+      <button class="btn btn-primary" id="btn-do-login" onclick="doAdminLogin()">เข้าสู่ระบบ</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CONFIRM ORDER -->
+<div class="modal-overlay" id="modal-confirm">
+  <div class="modal">
+    <h2>✅ ยืนยันส่งออเดอร์</h2>
+    <div id="confirm-content"></div>
+    <div class="flex" style="justify-content:flex-end;gap:8px;margin-top:16px">
+      <button class="btn btn-gray" onclick="closeModal('modal-confirm')">แก้ไข</button>
+      <button class="btn btn-success" id="btn-confirm-submit" onclick="confirmSubmitOrder()">ส่งออเดอร์</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading-overlay">
+  <div class="loading-spinner"></div>
+  <div style="color:var(--primary);font-weight:600" id="loading-text">กำลังโหลด...</div>
+</div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────
+const PRODUCTS = [{"wh": "WH-2", "no": 1, "code": "I-001", "name": "คาเนชั่น กลิ่นวานิลลา 850g", "unit": "ถุง", "price": 184.25}, {"wh": "WH-2", "no": 2, "code": "I-002", "name": "แป้งคัสตาร์ด ตรารอยัลลี่", "unit": "ถุง", "price": 38.96}, {"wh": "WH-2", "no": 3, "code": "I-003", "name": "น้ำกระเทียมโทนดอง ตราแม่จินต์", "unit": "กระปุก", "price": 204.0}, {"wh": "WH-2", "no": 4, "code": "I-004", "name": "น้ำกระเทียมดอง ตราแม่จินต์", "unit": "กระปุก", "price": 140.83}, {"wh": "WH-2", "no": 5, "code": "I-005", "name": "ผงเก๊กฮวย ตราสมูซ", "unit": "ถุุง", "price": 0.0}, {"wh": "WH-2", "no": 6, "code": "I-006", "name": "ใบชาแดง ตรามือ", "unit": "ถุุง", "price": 89.33}, {"wh": "WH-2", "no": 7, "code": "I-007", "name": "บราวชูก้า ตรา Dring Fong", "unit": "ขวด", "price": 0.0}, {"wh": "WH-2", "no": 8, "code": "I-008", "name": "ซอสเปรี้ยว ตราหัวกวาง", "unit": "ขวด", "price": 75.0}, {"wh": "WH-2", "no": 9, "code": "I-009", "name": "เส้นสปาเก็ตตี้ เบอร์ 3 AGNESI", "unit": "ห่อ", "price": 71.0}, {"wh": "WH-2", "no": 10, "code": "I-010", "name": "ถั่วเหลือง ตราไร่ทิพย์", "unit": "ถุง", "price": 89.0}, {"wh": "WH-2", "no": 11, "code": "I-011", "name": "แป้งข้าวจ้าว ตราใบหยก", "unit": "ถุง", "price": 30.0}, {"wh": "WH-2", "no": 12, "code": "I-012", "name": "ปาปิก้าป่น ตราง่วงสุน", "unit": "ขวด", "price": 139.0}, {"wh": "WH-2", "no": 13, "code": "I-013", "name": "ซอสบาบีคิว ตราแม็คคอร์มิค กริลล์เมทส์", "unit": "ขวด", "price": 102.8}, {"wh": "WH-2", "no": 14, "code": "I-014", "name": "แบะแซ ตราปลาแฟนซีคาร์ฟ", "unit": "ถุง", "price": 40.0}, {"wh": "WH-2", "no": 15, "code": "I-015", "name": "แป้งทอดกรอบ ยูเอฟเอ็ม", "unit": "ถุง", "price": 36.6}, {"wh": "WH-2", "no": 16, "code": "I-016", "name": "เกล็ดขนมปัง ตราฟาร์มเฮ้าส์", "unit": "ถุง", "price": 104.0}, {"wh": "WH-2", "no": 17, "code": "I-017", "name": "พาสต้า ข้องอ เบอร์ 50 AGNESI", "unit": "ถุง", "price": 76.0}, {"wh": "WH-2", "no": 18, "code": "I-018", "name": "น้ำตาลชงกาแฟ ตราอิควล คลาสสิค", "unit": "กล่อง", "price": 0.0}, {"wh": "WH-2", "no": 19, "code": "I-019", "name": "น้ำมะพร้าว โคโค่แม็ก", "unit": "ขวด", "price": 61.68}, {"wh": "WH-2", "no": 20, "code": "I-020", "name": "น้ำส้มสายชูหมักแอปเปิ้ล ตราไฮนซ์", "unit": "ขวด", "price": 325.0}, {"wh": "WH-2", "no": 21, "code": "I-021", "name": "กลิ่นวานิลลา ตราวินเนอร์", "unit": "ขวด", "price": 156.0}, {"wh": "WH-2", "no": 22, "code": "I-022", "name": "กลิ่นชาไทยสังเคราะห์ ตราวินเนอร์", "unit": "ขวด", "price": 0.0}, {"wh": "WH-2", "no": 23, "code": "I-023", "name": "นมสดปรุงอาหารและเบเกอรี่ ตรานกเหยี่ยว", "unit": "กล่่อง", "price": 49.17}, {"wh": "WH-2", "no": 24, "code": "I-024", "name": "โอวัลติน สูตร 3", "unit": "ถุง", "price": 158.33}, {"wh": "WH-2", "no": 25, "code": "I-025", "name": "สตอเบอรี่ ท็อปปิ้ง ตราแอโร่", "unit": "ถุง", "price": 97.0}, {"wh": "WH-2", "no": 26, "code": "I-026", "name": "ช็อคโกแลต ท็อปปิ้ง ตราแอโร่", "unit": "ถุง", "price": 102.0}, {"wh": "WH-2", "no": 27, "code": "I-027", "name": "ครีมเทียมชนิดผง คอฟฟี่ ครีมเมอร์ ตราคอฟฟี่เมต", "unit": "ถุง", "price": 132.0}, {"wh": "WH-2", "no": 28, "code": "I-028", "name": "ซอสมะเขือเทศ ตราไฮนซ์", "unit": "แกลลอน", "price": 258.16}, {"wh": "WH-2", "no": 29, "code": "I-029", "name": "น้ำมะนาว โอปอล์", "unit": "ขวด", "price": 49.0}, {"wh": "WH-2", "no": 30, "code": "I-030", "name": "ซอสหอยเชลล์ ตามลีกุมกี่ เอ็กซ์โอซอส", "unit": "ขวด", "price": 331.78}, {"wh": "WH-2", "no": 31, "code": "I-031", "name": "น้ำมะม่วง ตราดอยคำ", "unit": "กล่อง", "price": 63.83}, {"wh": "WH-2", "no": 32, "code": "I-032", "name": "แป้งมันสำปะหลัง ตราใบหยก", "unit": "ถุง", "price": 34.0}, {"wh": "WH-2", "no": 33, "code": "I-033", "name": "ลูกกระวาน ง่วนสุน ตรามือที่ 1", "unit": "ถุง", "price": 36.0}, {"wh": "WH-2", "no": 34, "code": "I-034", "name": "น้ำตาลไอซิ่ง ตรามิตรผล", "unit": "ถุง", "price": 39.58}, {"wh": "WH-2", "no": 35, "code": "I-035", "name": "น้ำมันพืช ตราคิงส์", "unit": "ขวด", "price": 66.0}, {"wh": "WH-2", "no": 36, "code": "I-036", "name": "ซอสมะเขือเทศ ตราโรซ่า", "unit": "แกลลอน", "price": 200.0}, {"wh": "WH-2", "no": 37, "code": "I-037", "name": "สุราขาว 28 ดีกรี ตรามังกรสยาม", "unit": "ขวด", "price": 86.0}, {"wh": "WH-2", "no": 38, "code": "I-038", "name": "น้ำปลาแท้ ตราเมกาเชฟ", "unit": "ขวด", "price": 45.83}, {"wh": "WH-2", "no": 39, "code": "I-039", "name": "แป้งสาลี ตราบัวแดง", "unit": "ถุง", "price": 49.0}, {"wh": "WH-2", "no": 40, "code": "I-040", "name": "นมสดคาเนชั่น", "unit": "กระปุ๋อง", "price": 24.35}, {"wh": "WH-2", "no": 41, "code": "I-041", "name": "แป้งสาลีี ตราว่าว", "unit": "ถุง", "price": 42.5}, {"wh": "WH-2", "no": 42, "code": "I-042", "name": "มันฝรั่งบดสำเร็จรูป  ตราคนอร์", "unit": "ถุง", "price": 570.0}, {"wh": "WH-2", "no": 43, "code": "I-043", "name": "ซอสหอยนางรม ตราแม่ครัว", "unit": "แกลลอน", "price": 280.0}, {"wh": "WH-2", "no": 44, "code": "I-044", "name": "ไส้ถั่วแดง ตรายูยี", "unit": "ถุง", "price": 80.0}, {"wh": "WH-2", "no": 45, "code": "I-045", "name": "ซอสมะขามเปียกเข้มข้น ตราคนอร์", "unit": "ถุง", "price": 100.11}, {"wh": "WH-2", "no": 46, "code": "I-046", "name": "งาขาว ตราไร่ทิพย์", "unit": "ถุง", "price": 59.0}, {"wh": "WH-2", "no": 47, "code": "I-047", "name": "เนเจอร์เทส รสมะม่วง", "unit": "ขวด", "price": 0.0}, {"wh": "WH-2", "no": 48, "code": "I-048", "name": "วุ้นเจลาติน กลิ่นสตอเบอรี่ ตราอิมพีเรียล", "unit": "ถุง", "price": 169.0}, {"wh": "WH-2", "no": 49, "code": "I-049", "name": "เครื่องดื่มชนิดผงกลิ่นผลไม้รวม สูตรพั้นซ์ ตราสมูซ", "unit": "ถุง", "price": 0.0}, {"wh": "WH-2", "no": 50, "code": "I-050", "name": "เฮอร์ซี่ส์ โกโก้ พาวเดอร์ ตราเฮอร์ซีส์", "unit": "กระปุก", "price": 299.0}, {"wh": "WH-2", "no": 51, "code": "I-051", "name": "แป้งฮะเก๋า ตราฟิงเกอร์ ซีโทรน", "unit": "ถุง", "price": 59.0}, {"wh": "WH-2", "no": 52, "code": "I-052", "name": "มาร์ชแมลโลว์  สตอเบอรี่ ตรามาร์ซี่ส์", "unit": "ถุง", "price": 42.0}, {"wh": "WH-2", "no": 53, "code": "I-053", "name": "ผงชาสำเร็จรูป ตรามือ", "unit": "ถุง", "price": 80.0}, {"wh": "WH-2", "no": 54, "code": "I-054", "name": "น้ำตาลทรายขาว ตรามิตรผล", "unit": "ถุุง", "price": 27.29}, {"wh": "WH-2", "no": 55, "code": "I-055", "name": "กลิ่นส้ม ตราวินเนอร์", "unit": "ขวด", "price": 125.0}, {"wh": "WH-2", "no": 56, "code": "I-056", "name": "สุีผสมอาหาร สีเหลืองไข่ ตราวินเนอร์", "unit": "ขวด", "price": 98.0}, {"wh": "WH-2", "no": 57, "code": "I-057", "name": "ฮอยซินซอส ตราลีกุมกี่", "unit": "กระปุก", "price": 86.57}, {"wh": "WH-2", "no": 58, "code": "I-058", "name": "ซอสหอยนางรม ตราลีกุมกี่ แพนด้า", "unit": "กระป๋อง", "price": 269.85}, {"wh": "WH-2", "no": 59, "code": "I-059", "name": "น้ำมันสลัด ตราเบสฟู้ดส์", "unit": "แกลลอน", "price": 547.5}, {"wh": "WH-2", "no": 60, "code": "I-060", "name": "กะทิ ชาวเกาะ", "unit": "กล่่อง", "price": 84.75}, {"wh": "WH-2", "no": 61, "code": "I-061", "name": "แป้งสาลี ตราพัดโบก", "unit": "ถุง", "price": 43.0}, {"wh": "WH-2", "no": 62, "code": "I-062", "name": "กะทิิ อร่อยดี", "unit": "กล่อง", "price": 79.58}, {"wh": "WH-2", "no": 63, "code": "I-063", "name": "อโรมาต ตราคนอร์", "unit": "กระปุก", "price": 187.67}, {"wh": "WH-2", "no": 64, "code": "I-064", "name": "ซีอิ๋วญี่ปุ่่น", "unit": "ปิ๊ิ้บ", "price": 0.0}, {"wh": "WH-2", "no": 65, "code": "I-065", "name": "น้ำมันงาจีน ตรามังกรคู่", "unit": "ปิ๊ป", "price": 660.0}, {"wh": "WH-2", "no": 66, "code": "I-066", "name": "เหล้าจีน SHAO HSING HUA TIAO CHIEW", "unit": "ขวด", "price": 170.0}, {"wh": "WH-2", "no": 67, "code": "I-067", "name": "แป้ง เครป MIX BIF 12X400 G.", "unit": "ถุง", "price": 52.0}, {"wh": "WH-2", "no": 68, "code": "I-068", "name": "ผงปรุงรสไก่ ตราคนอร์", "unit": "ถุง", "price": 159.0}, {"wh": "WH-2", "no": 69, "code": "I-069", "name": "ผงมะนาว ตราคนอร์", "unit": "ถุง", "price": 75.33}, {"wh": "WH-2", "no": 70, "code": "I-070", "name": "น้ำตาลอ้อยผสมน้ำตาลมะพร้าว ตรามิตรผล", "unit": "ถุง", "price": 42.5}, {"wh": "WH-2", "no": 71, "code": "I-071", "name": "น้ำตาลกรวด ตรามิตรผล", "unit": "ถุง", "price": 28.0}, {"wh": "WH-2", "no": 72, "code": "I-072", "name": "ถั่วลิสงป่น ตราไร่ทิพย์", "unit": "ถุง", "price": 89.0}, {"wh": "WH-2", "no": 73, "code": "I-073", "name": "ผงวุ้น ตราเงือก AA", "unit": "ถุง", "price": 91.0}, {"wh": "WH-2", "no": 74, "code": "I-074", "name": "ทองคำเปลว", "unit": "กระปุก", "price": 0.0}, {"wh": "WH-2", "no": 75, "code": "I-075", "name": "ถั่วลิสงเคาะเปลือก", "unit": "ถุง", "price": 89.0}, {"wh": "WH-2", "no": 76, "code": "I-076", "name": "น้ำตาลทรายแดง ตรามิตรผล", "unit": "ถุง", "price": 42.5}, {"wh": "WH-2", "no": 77, "code": "I-077", "name": "น้ำเชื่อม ตรามิตรผล", "unit": "ถุง", "price": 36.0}, {"wh": "WH-2", "no": 78, "code": "I-078", "name": "ซีอิ๋วดำหวาน ตราง่วนเชียง", "unit": "ขวด", "price": 45.67}, {"wh": "WH-2", "no": 79, "code": "I-079", "name": "ซีอิ๋ิ๋วหวาน ตราง่วนเชียง", "unit": "ขวด", "price": 56.0}, {"wh": "WH-2", "no": 80, "code": "I-080", "name": "เกลือไอโอดีน ตราปรุงทิพย์ 1 kg", "unit": "ถุง", "price": 13.83}, {"wh": "WH-2", "no": 81, "code": "I-081", "name": "ซีอิ๋วขาว สูตร 1 ตราเด็กสมบูรณ์", "unit": "แกลลอน", "price": 214.67}, {"wh": "WH-2", "no": 82, "code": "I-082", "name": "น้ำปลาร้า แซ่บไมค์", "unit": "ขวด", "price": 45.0}, {"wh": "WH-2", "no": 83, "code": "I-083", "name": "ครีมซุปเบส ตราคนอร์", "unit": "กระปุก", "price": 170.83}, {"wh": "WH-2", "no": 84, "code": "I-084", "name": "เครม่า ตาร์ตูฟาตา ตราตุทโต้กสโต้", "unit": "กระปุก", "price": 0.0}, {"wh": "WH-2", "no": 85, "code": "I-085", "name": "นมสดปรุงอาหารและเบเกอรี่ ตราคาเนชั่น", "unit": "กระป๋อง", "price": 24.35}, {"wh": "WH-2", "no": 86, "code": "I-086", "name": "แป้ง แพนเค้ก PANCAKE MIX BIF 12X400 G.", "unit": "ถุง", "price": 52.0}, {"wh": "WH-2", "no": 87, "code": "I-087", "name": "Tutto Gusto, Tartuta Truffle Sauce, 540g (ทรัฟเฟิลเพลส)", "unit": "กระปุก", "price": 390.0}, {"wh": "WH-2", "no": 88, "code": "I-088", "name": "Terre Francescane, Black Truffle Olive Oil, 500ml (ทรัฟเฟิลออย)", "unit": "ขวด", "price": 390.0}, {"wh": "WH-2", "no": 89, "code": "I-089", "name": "มายองเนสหวาน", "unit": "ถุง", "price": 150.0}, {"wh": "WH-2", "no": 90, "code": "I-090", "name": "มายองเนสจืด", "unit": "ถุง", "price": 150.0}, {"wh": "WH-2", "no": 91, "code": "I-091", "name": "นมขันหวานคาร์เนชั่น", "unit": "ถุง", "price": 118.0}, {"wh": "WH-2", "no": 92, "code": "I-092", "name": "น้ำหวานบราวน์ชูการ์", "unit": "ขวด", "price": 79.44}, {"wh": "WH-2", "no": 93, "code": "I-093", "name": "น้ำส้มสายชู", "unit": "แกลลอน", "price": 56.07}, {"wh": "WH-2", "no": 94, "code": "I-094", "name": "ซอสมะเขือเทศโรซ่า", "unit": "กล", "price": 219.0}, {"wh": "WH-2", "no": 95, "code": "I-095", "name": "ช็อคโกแลตไซปรัป", "unit": "ขวด", "price": 165.0}, {"wh": "WH-2", "no": 96, "code": "I-096", "name": "แป้งฮะเก๋า", "unit": "ถุง", "price": 280.37}, {"wh": "WH-2", "no": 97, "code": "I-097", "name": "แป้งมันฮ่องกง", "unit": "ถุง", "price": 42.7}, {"wh": "WH-2", "no": 98, "code": "I-098", "name": "เดมิเกรซ", "unit": "กระปุก", "price": 427.0}, {"wh": "WH-2", "no": 99, "code": "I-099", "name": "ถั่วลิสง", "unit": "ถุง", "price": 0.0}, {"wh": "WH-2", "no": 100, "code": "I-100", "name": "สาเก", "unit": "ขวด", "price": 205.0}, {"wh": "WH-3", "no": 1, "code": "FRZ-024", "name": "เนื้อโคขุนส่วนโหนก", "unit": "กก.", "price": 330.0}, {"wh": "WH-3", "no": 2, "code": "FRZ-006", "name": "ไส้กรอกอาราบิกิชีส 1 กก.", "unit": "แพ็ค", "price": 0.0}, {"wh": "WH-3", "no": 3, "code": "FRZ-007", "name": "หอยแมลงภู่นิวซีแลนด์ ไซส์ M", "unit": "แพ็ค", "price": 0.0}, {"wh": "WH-3", "no": 4, "code": "FRZ-009", "name": "แผ่นโรตี Aro", "unit": "แพ็ค", "price": 239.0}, {"wh": "WH-3", "no": 5, "code": "FRZ-011", "name": "แหลมทอง ไส้กรอกไก่ 1 กก.", "unit": "แพ็ค", "price": 50.0}, {"wh": "WH-3", "no": 6, "code": "FRZ-016", "name": "ไส้กรอกแดง", "unit": "แพ็ค", "price": 0.0}, {"wh": "WH-3", "no": 7, "code": "FRZ-023", "name": "เนื้อโคขุนส่วนริปอาย", "unit": "กก.", "price": 205.0}, {"wh": "WH-3", "no": 8, "code": "FRZ-025", "name": "เนื้อโคขุนส่วนสันคอ", "unit": "กก.", "price": 260.0}, {"wh": "WH-3", "no": 9, "code": "FRZ-027", "name": "หนวดปลาหมึกยักษ์ แช่แข็ง (เป็นท่อน)", "unit": "แพ็ค", "price": 60.0}, {"wh": "WH-3", "no": 10, "code": "FRZ-001", "name": "กุยช่าย แช่แข็ง 1 กก.", "unit": "แพ็ค", "price": 130.0}, {"wh": "WH-3", "no": 11, "code": "FRZ-002", "name": "ปอเปี๊ยะไส้ผัก แช่แข็ง 1 กก.", "unit": "แพ็ค", "price": 177.5}, {"wh": "WH-3", "no": 12, "code": "FRZ-003", "name": "ไก่คาราเกะ", "unit": "แพ็ค", "price": 0.0}, {"wh": "WH-3", "no": 13, "code": "FRZ-015", "name": "มิโสะตราเด็ก", "unit": "แพ็ค", "price": 60.0}, {"wh": "WH-3", "no": 14, "code": "FRZ-017", "name": "AJITSUKE INARI (เต้าหู้อินาริ)", "unit": "แพ็ค", "price": 230.0}, {"wh": "WH-3", "no": 15, "code": "FRZ-020", "name": "ทรัฟเฟิลเพลส", "unit": "กระปุก", "price": 0.0}, {"wh": "WH-3", "no": 16, "code": "FRZ-021", "name": "ทรัฟเฟิลออย", "unit": "ขวด", "price": 0.0}, {"wh": "WH-3", "no": 17, "code": "FRZ-022", "name": "ทูน่าแช่แข็ง", "unit": "แพ็ค", "price": 0.0}, {"wh": "WH-3", "no": 18, "code": "FRZ-026", "name": "ครีบปลาตาเดียว 2.5-3 Cm (Abura)", "unit": "แพ็ค", "price": 640.0}, {"wh": "WH-3", "no": 19, "code": "FRZ-028", "name": "แดรี่โกลด์ มอสชาเรลล่าชีสเส้น 1 กก.", "unit": "แพ็ค", "price": 469.0}, {"wh": "WH-3", "no": 20, "code": "FRZ-029", "name": "ชีส สควิส (เชดด้าชีส) ตราอลาวรี่ 600 กรัม", "unit": "แพ็ค", "price": 300.0}, {"wh": "WH-3", "no": 21, "code": "FRZ-030", "name": "แดรี่โกลด์ พาเมซานชีสผง 1 กก.", "unit": "แพ็ค", "price": 745.0}, {"wh": "WH-3", "no": 22, "code": "FRZ-031", "name": "แตรี่โกลด์ เซดค้าซีสสไลด์ 1 กก.", "unit": "แพ็ค", "price": 405.0}, {"wh": "WH-3", "no": 23, "code": "FRZ-032", "name": "อลาวรี่ แวลูคอมพาวต์บัตเตอร์ จืด 5.กก.", "unit": "กล่อง", "price": 769.0}, {"wh": "WH-3", "no": 24, "code": "FRZ-033", "name": "อลาวรี่ แวลูคอมพาวด์บัตเตอร์ เค็ม 5 กก.", "unit": "กล่อง", "price": 769.0}, {"wh": "WH-3", "no": 25, "code": "FRZ-004", "name": "ฟองเต้าหู้แผ่น", "unit": "แพ็ค", "price": 0.0}, {"wh": "WH-3", "no": 26, "code": "FRZ-005", "name": "หอยจ๊อ", "unit": "แพ็ค", "price": 130.0}, {"wh": "WH-3", "no": 27, "code": "FRZ-008", "name": "แมงกระพรุงดองเกลือ", "unit": "ถัง", "price": 0.0}, {"wh": "WH-3", "no": 28, "code": "FRZ-010", "name": "เอล ชาร์โร แป้งสาลี ตอร์ตีญ่าแช่แข็ง 8 นิ้ว", "unit": "แพ็ค", "price": 100.0}, {"wh": "WH-3", "no": 29, "code": "FRZ-012", "name": "ราสเบอร์รี่แช่แข็ง", "unit": "แพ็ค", "price": 317.0}, {"wh": "WH-3", "no": 30, "code": "FRZ-013", "name": "สตรอเบอรี่แช่แข็ง", "unit": "แพ็ค", "price": 89.0}, {"wh": "WH-3", "no": 31, "code": "FRZ-014", "name": "เบคอนกรอบ", "unit": "แพ็ค", "price": 179.0}, {"wh": "WH-3", "no": 32, "code": "FRZ-018", "name": "GOURMAND DARK BUTTONS 72%", "unit": "แพ็ค", "price": 590.0}, {"wh": "WH-3", "no": 33, "code": "FRZ-019", "name": "GOURMAND DARK BUTTONS 54%", "unit": "แพ็ค", "price": 590.0}, {"wh": "WH-3", "no": 34, "code": "FRZ-034", "name": "เฟรนช์ฟราย 7 มม", "unit": "แพ็ค", "price": 83.33}, {"wh": "WH-3", "no": 35, "code": "FRZ-035", "name": "สันคอหมู", "unit": "กก.", "price": 185.0}, {"wh": "WH-3", "no": 36, "code": "FRZ-036", "name": "คอหมูย่าง", "unit": "กก.", "price": 289.0}, {"wh": "WH-3", "no": 37, "code": "FRZ-037", "name": "หมูสามชั้นตัด 4", "unit": "กก.", "price": 149.0}, {"wh": "WH-3", "no": 38, "code": "FRZ-038", "name": "เบคอน", "unit": "กก.", "price": 175.0}, {"wh": "WH-3", "no": 39, "code": "FRZ-039", "name": "ฟัวการ์", "unit": "กก.", "price": 1100.0}, {"wh": "WH-3", "no": 40, "code": "FRZ-040", "name": "เนื้อพื้นท้อง Aus.Bristket (Kilcoy)", "unit": "กก.", "price": 275.0}, {"wh": "WH-3", "no": 41, "code": "FRZ-041", "name": "ฮามาจิแช่แข็ง", "unit": "กก.", "price": 900.0}, {"wh": "WH-3", "no": 42, "code": "FRZ-042", "name": "ปลาเก๋าแช่แข็ง", "unit": "กก.", "price": 640.0}, {"wh": "WH-3", "no": 43, "code": "FRZ-043", "name": "หนวดปลาหมึกยักษ์ (ทาโกะ) 1.2-1.8 กก./หัว", "unit": "กก.", "price": 485.0}, {"wh": "WH-4", "no": 1, "code": "WDS0419", "name": "น้ำแกงรัญจวน/1 แพคน้ำ=200-300g", "unit": "ที่", "price": 21.8454}, {"wh": "WH-4", "no": 2, "code": "WDS0423", "name": "เมี่ยงกระดูกหมู/1 แพค=หมู8-9ซีน/น้ำ=200-300g", "unit": "ที่", "price": 74.0377}, {"wh": "WH-4", "no": 3, "code": "WDS0424", "name": "กระดูกหมูอ่อน(ต้มแซ่บ)1 แพค=กระดูก8-9ซีน/น้ำ=100g", "unit": "ที่", "price": 36.3636}, {"wh": "WH-4", "no": 4, "code": "WDS0420", "name": "แกงหมูชะมวง/1 แพค=หมู8-9ซีน/น้ำ=200-300g", "unit": "ที่", "price": 85.8603}, {"wh": "WH-4", "no": 5, "code": "WDS0418", "name": "หัวเชื้อเทมปุระ/1kg./ถุง", "unit": "กก.", "price": 57.8571}, {"wh": "WH-4", "no": 6, "code": "WDS0009", "name": "ซอสกระเพรา/1kg./ถุง", "unit": "กก.", "price": 48.8389}, {"wh": "WH-4", "no": 7, "code": "WDS0416", "name": "เบสน้ำยำ/1kg./ถุง", "unit": "กก.", "price": 78.8709}, {"wh": "WH-4", "no": 8, "code": "WDS0415", "name": "เบสน้ำส้มตำ/1kg./ถุง", "unit": "กก.", "price": 37.6277}, {"wh": "WH-4", "no": 9, "code": "WDS0261", "name": "เบสสปาเก็ตตี้คาโบนารา/1kg./ถุง", "unit": "กก.", "price": 746.4}, {"wh": "WH-4", "no": 10, "code": "WDS0021", "name": "เบสสปาเก็ตตี้พริกแห้ง/1kg./ถุง", "unit": "กก.", "price": 946.779}, {"wh": "WH-4", "no": 11, "code": "WDS0425", "name": "น้ำปลาร้าต้ม/1kg./ถุง", "unit": "กก.", "price": 69.9606}, {"wh": "WH-4", "no": 12, "code": "WDS0022", "name": "เบสสปาเก็ตตี้ ต้มยำ/1kg./ถุง", "unit": "กก.", "price": 113.0444}, {"wh": "WH-4", "no": 13, "code": "G000951", "name": "ซอสราดหมูแดงหมูกรอบ 1kg./ถุง", "unit": "กก.", "price": 126.1994}, {"wh": "WH-4", "no": 14, "code": "WDS0060", "name": "พริกเซี่ยงไฮ้/1kg./ถุง", "unit": "กก.", "price": 80.1798}, {"wh": "WH-4", "no": 15, "code": "WDS0034", "name": "น้ำจิ้มซีอิ้วหวานหมูกรอบ/1kg./ถุง", "unit": "กก.", "price": 25.4602}, {"wh": "WH-4", "no": 16, "code": "WDS0074", "name": "น้ำจิ้มก๋วยเตี๋ยวหลอด/1kg./ถุง", "unit": "กก.", "price": 43.1876}, {"wh": "WH-4", "no": 17, "code": "WDS0051", "name": "ซอสXo/1kg./ถุง", "unit": "แพค", "price": 228.9379}, {"wh": "WH-4", "no": 18, "code": "WDS0343", "name": "ซอสนึ่งซีอิ้ว/1kg./ถุง", "unit": "แพค", "price": 35.2992}, {"wh": "WH-4", "no": 19, "code": "WDS0408", "name": "สูตรน้ำหมักหมูแดง (แชกง)/1kg./ถุง", "unit": "แพค", "price": 278.1506}, {"wh": "WH-4", "no": 20, "code": "WDS0010", "name": "เบสต้มยำโบราณ/1kg./ถุง", "unit": "กก.", "price": 79.6915}, {"wh": "WH-4", "no": 21, "code": "WDS0428", "name": "พอร์คลอยโซ้ก 200-220g/pc-หมักพริกไทยดำ (3ชิ้น)", "unit": "แพค", "price": 0.0}, {"wh": "WH-4", "no": 22, "code": "WDS0431", "name": "พอร์คลอยโซ้ก 180-200g/pc-หมักพริกไทยดำ (3ชิ้น)", "unit": "แพค", "price": 0.0}, {"wh": "WH-4", "no": 23, "code": "WDS0434", "name": "สันคอหมูสเต็กโซ้ก 200-220g/pc-หมักพริกไทยดำ (2ชิ้น)", "unit": "แพค", "price": 0.0}, {"wh": "WH-4", "no": 24, "code": "WDS0437", "name": "สันคอหมูสเต็กโซ้ก 180-200g/pc-หมักพริกไทยดำ (2ชิ้น)", "unit": "แพค", "price": 0.0}, {"wh": "WH-4", "no": 25, "code": "WDS0438", "name": "พอร์คช็อปโซ้ก 220-240g/pc-หมักพริกไทยดำ (2ชิ้น)", "unit": "แพค", "price": 0.0}, {"wh": "WH-4", "no": 26, "code": "WDS0439", "name": "พอร์คช็อปโซ้ก 200-220g/pc-หมักพริกไทยดำ (2ชิ้น)", "unit": "แพค", "price": 0.0}, {"wh": "WH-4", "no": 27, "code": "WDS0441", "name": "สะโพกไก่เลาะกระดูกโซ้ก 200-220g/pc -หมักสไปซี่ (3ชิ้น)", "unit": "แพค", "price": 0.0}, {"wh": "WH-4", "no": 28, "code": "WDS0442", "name": "สะโพกไก่เลาะกระดูกโซ้ก 200-220g/pc -หมักพริกไทยดำ (3ชิ้น)", "unit": "แพค", "price": 0.0}, {"wh": "WH-4", "no": 29, "code": "WDS0444", "name": "สะโพกไก่เลาะกระดูกโซ้ก 180-200g/pc-หมักสไปซี่ (3ชิ้น)", "unit": "แพค", "price": 0.0}, {"wh": "WH-4", "no": 30, "code": "WDS0445", "name": "สะโพกไก่เลาะกระดูกโซ้ก 180-200g/pc-หมักพริกไทยดำ (3ชิ้น)", "unit": "แพค", "price": 0.0}, {"wh": "WH-4", "no": 31, "code": "WDS0446", "name": "อกไก่ 200-220g. /pc-หมักสไปซี่ (2ชิ้น)", "unit": "แพค", "price": 0.0}, {"wh": "WH-4", "no": 32, "code": "WDS0447", "name": "แฮมเบิร์กเนื้อ", "unit": "กก.", "price": 53.2967}, {"wh": "WH-4", "no": 33, "code": "WDS0448", "name": "แฮมเบิร์กหมู", "unit": "กก.", "price": 147.7411}, {"wh": "WH-4", "no": 34, "code": "รอกระดูก", "name": "กระดูกหมูแกงรัญจวน/1 แพค=หมู8-9ซีน", "unit": "ที่", "price": null}, {"wh": "WH-4", "no": 35, "code": "รอรหัส1", "name": "ซอสสไปซี่/1 แพค=500 g", "unit": "แพค", "price": 0.0}, {"wh": "WH-4", "no": 36, "code": "รอรหัส2", "name": "ซอสยูเกะ(ยำเนื้อดิบ)/1kg./ถุง", "unit": "กก.", "price": 207.5241}, {"wh": "WH-4", "no": 37, "code": "รอรหัส3", "name": "หัวเชื้อมันกุ้ง/1 แพค=500 g", "unit": "แพค", "price": 85.2931}, {"wh": "WH-4", "no": 38, "code": "รอรหัส4", "name": "โชยุหวาน (ถุงละ 1 กก.)", "unit": "แพค", "price": 75.4734}, {"wh": "WH-4", "no": 39, "code": "รอรหัส5", "name": "ไส้กุ้งติ่มซำ1 แพค=3 k g", "unit": "แพค", "price": 778.5073}, {"wh": "WH-4", "no": 40, "code": "รอรหัส6", "name": "ซอสแบมบู 1 แพค=500 g", "unit": "แพค", "price": 55.2618}, {"wh": "WH-4", "no": 41, "code": "รอรหัส7", "name": "ซอส Tatare (เนื้อไห) 1 กก./แพ็ค", "unit": "แพค", "price": 216.011}, {"wh": "WH-4", "no": 42, "code": "รอรหัส8", "name": "หัวเชื้อซุปต้มยำสูตรใหม่ (SJ) 800 กรัม/แพ็ค", "unit": "แพค", "price": 43.0869}, {"wh": "WH-4", "no": 43, "code": "รอรหัส9", "name": "หัวเชื้อซุปสุกี้สูตรใหม่ (SJ) 1.5 กก./แพ็ค", "unit": "แพค", "price": 104.4152}, {"wh": "WH-4", "no": 44, "code": "รอรหัส10", "name": "คาราเมลน้ำปลา คำสะออน/150กรัม/1แพด", "unit": "แพค", "price": 3.3896}, {"wh": "WH-4", "no": 45, "code": "รอรหัส11", "name": "น้ำจิ้มแจ่วมะขาม1kg/1ถุง", "unit": "แพค", "price": 48.721}, {"wh": "WH-4", "no": 46, "code": "รอรหัส12", "name": "เบส(น้ำจิ้มแจ่ว)1kg./ถุง", "unit": "แพค", "price": 58.9073}, {"wh": "WH-4", "no": 47, "code": "รอรหัส13", "name": "ปลาดุกแร่ ซูวี (แพ็คละ 2 ชิ้น)", "unit": "แพค", "price": 55.0}, {"wh": "WH-4", "no": 48, "code": "รอรหัส14", "name": "ปลากะพงราดน้ำปลา แพ็ค/500กรัม", "unit": "แพค", "price": 19.6404}, {"wh": "WH-4", "no": 49, "code": "รอรหัส15", "name": "ซอสจีนกลาง แพ็ค/500กรัม", "unit": "แพค", "price": 85.609}, {"wh": "WH-4", "no": 50, "code": "รอรหัส16", "name": "ซอสพอนซึ แพ็ค/1กก.", "unit": "แพค", "price": 151.3688}, {"wh": "WH-4", "no": 51, "code": "รอรหัส17", "name": "ซอสผัดไทย  1แพ็ค/1กก.", "unit": "แพค", "price": 66.4112}, {"wh": "WH-4", "no": 52, "code": "รอรหัส18", "name": "เบสปูนา (หัวเชื้อ)  1แพ็ค/500กรัม", "unit": "แพค", "price": 45.6547}, {"wh": "WH-4", "no": 53, "code": "รอรหัส19", "name": "น้ำจิ้มแจ่วข่ม 1แพ็ค/1 กก.", "unit": "แพค", "price": 79.3408}, {"wh": "WH-4", "no": 54, "code": "รอรหัส20", "name": "เบสพริกแกง (ทำเอง) 1แพ็ค=500 กรัม", "unit": "แพค", "price": 48.5566}, {"wh": "WH-4", "no": 55, "code": "รอรหัส21", "name": "หัวเชื้อซุปกระดูกหมู SJ (ครัวกลาง) 700 กรัม/แพ็ค", "unit": "แพค", "price": 235.8}, {"wh": "WH-4", "no": 56, "code": "รอรหัส22", "name": "หมูกรอบ (พร้อมย่าง) (1.5-2.3 กก. ต่อแผ่น)", "unit": "แพค", "price": 674.614}, {"wh": "WH-4", "no": 57, "code": "รอรหัส23", "name": "หมููชาชู (ครัวกลาง) (ต้มแล้ว)", "unit": "กก.", "price": null}, {"wh": "WH-4", "no": 58, "code": "รอรหัส24", "name": "ซอสมิโสะ (ซอสราด) แพ็คละ 2 กก.", "unit": "แพ็ค", "price": 141.7969}, {"wh": "WH-4", "no": 59, "code": "รอรหัส25", "name": "ฮะเก๋า (แพ็คละ 30 ลูก)", "unit": "แพ็ค", "price": null}, {"wh": "WH-4", "no": 60, "code": "รอรหัส26", "name": "ซูซิไก่ทอด(3ชิ้น)", "unit": "แพ็ค", "price": null}, {"wh": "WH-4", "no": 61, "code": "รอรหัส27", "name": "แฮมเบิกหมู(แพ็คละ)80g", "unit": "แพ็ค", "price": null}, {"wh": "WH-4", "no": 62, "code": "รอรหัส28", "name": "แฮมเบิกเนื้อ(แพ็คละ)80g", "unit": "แพ็ค", "price": null}, {"wh": "WH-4", "no": 63, "code": "FG-0029", "name": "ซุปทรัฟเฟิล(แพ็คละ) 4 kg", "unit": "แพ็ค", "price": 944.991}, {"wh": "WH-4", "no": 64, "code": "FG-0030", "name": "ซุปเห็ดแชมปิญอง(1แพ็คละ 3กก.)", "unit": "แพ็ค", "price": 170.148}, {"wh": "WH-4", "no": 65, "code": "FG-0031", "name": "ซุปข้าวโพด(แพ็คละ 1 กก)", "unit": "แพ็ค", "price": 102.3355}, {"wh": "WH-4", "no": 66, "code": "FG-0032", "name": "0", "unit": "แพ็ค", "price": null}];
+const BRANCHES = ["เท็นโจ เทอมินอล อโศก", "เท็นโจ เอกมัย", "เท็นโจ บางนา", "เท็นโจ ฟิวเจอร์", "เท็นโจ งามวงศ์วาน", "เท็นโจ เมเจอร์", "เท็นโจ รามอินทรา", "เท็นโจ พระราม 9", "เท็นโจ เดอะวอล์ค", "เท็นโจ พรอมนาด", "เซ็นจู พรอมนาด", "เท็นโจ บางกะปิ", "เซ็นจู บางกะปิ", "วิสดอม พารากอน", "วิสดอม บางนา", "วิสดอม ฟิวเจอร์", "วิสดอม งามวงศ์วาน", "วิสดอม พรอมนาด", "วิสดอม เวสเกต", "เท็นโจ เซ็นทรัลเวิลด์", "เท็นโจ ซีคอน", "เท็นโจ เทอมินอล พระราม 3", "เท็นโจ เซ็นทรัลพระราม 3", "เท็นโจ ท่าพระ", "เซ็นจู ท่าพระ", "เท็นโจ ไอคอนสยาม", "เท็นโจ เวสเกต", "คำสะออน เวสเกต", "เท็นโจ บางแค", "เซ็นจู บางแค", "เท็นโจ ปิ่นเกล้า"];
+
+// ─── STATE ───────────────────────────────────────────────────────────
+let sysState = { order_open: true, remark: '' };
+let allOrders = {};
+let orderNums = {};
+let isAdmin = false;
+let currentBranch = null;
+let currentQtys = {};
+
+// ─── API ─────────────────────────────────────────────────────────────
+const API = '';  // same origin
+let adminPass = '';
+
+async function api(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (isAdmin || path === '/api/admin/login') opts.headers['X-Admin-Password'] = adminPass;
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  if (!res.ok && res.status !== 401) throw new Error(await res.text());
+  return res;
+}
+
+// ─── UTILS ───────────────────────────────────────────────────────────
+function fmt(n) { if(!n||n===0) return '-'; return Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function today() { return new Date().toISOString().slice(0,10); }
+function thaiDate(s) {
+  if(!s) return '-';
+  const d = new Date(s), m=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  return `${d.getDate()} ${m[d.getMonth()]} ${d.getFullYear()+543}`;
+}
+function genOrderNo(branch) {
+  const d = today().replace(/-/g,'');
+  const idx = (BRANCHES.indexOf(branch)+1).toString().padStart(3,'0');
+  return `ORD-${d}-${idx}`;
+}
+function showScreen(id) { document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); window.scrollTo(0,0); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function showLoading(txt='กำลังโหลด...') { document.getElementById('loading-overlay').classList.add('show'); document.getElementById('loading-text').textContent=txt; }
+function hideLoading() { document.getElementById('loading-overlay').classList.remove('show'); }
+
+// ─── INIT ─────────────────────────────────────────────────────────────
+window.onload = async function() {
+  populateBranchSelect();
+  document.getElementById('btn-home').style.display='inline-flex';
+  document.getElementById('btn-admin-login').style.display='inline-flex';
+  await loadSysState();
+};
+
+function populateBranchSelect() {
+  const sel = document.getElementById('branch-select');
+  BRANCHES.forEach(b => { const o=document.createElement('option'); o.value=b; o.textContent=b; sel.appendChild(o); });
+}
+
+async function loadSysState() {
+  try {
+    const res = await api('GET', '/api/state');
+    sysState = await res.json();
+  } catch(e) { console.error(e); }
+  updateTopbar();
+}
+
+function updateTopbar() {
+  const badge = document.getElementById('status-badge');
+  if (sysState.order_open) {
+    badge.textContent = '🟢 เปิดรับออเดอร์'; badge.className = 'badge badge-open';
+  } else {
+    badge.textContent = '🔴 ปิดรับออเดอร์'; badge.className = 'badge badge-closed';
+  }
+  const hBox = document.getElementById('home-status-box');
+  if (sysState.order_open) {
+    hBox.className = 'alert alert-success';
+    hBox.innerHTML = '🟢 <b>เปิดรับออเดอร์แล้ว</b>' + (sysState.remark?`<br><span style="font-size:13px">${sysState.remark}</span>`:'');
+  } else {
+    hBox.className = 'alert alert-danger';
+    hBox.innerHTML = '🔴 <b>ปิดรับออเดอร์ชั่วคราว</b>' + (sysState.remark?`<br><span style="font-size:13px">${sysState.remark}</span>`:'');
+  }
+}
+
+// ─── HOME ─────────────────────────────────────────────────────────────
+function goHome() {
+  currentBranch=null; currentQtys={};
+  showScreen('screen-home');
+  document.getElementById('topbar-sub').textContent='ระบบสั่งสินค้าสาขา';
+  document.getElementById('btn-admin-login').style.display = isAdmin?'none':'inline-flex';
+  loadSysState();
+}
+
+async function openOrderForm() {
+  const sel = document.getElementById('branch-select');
+  if (!sel.value) { alert('กรุณาเลือกสาขาก่อน'); return; }
+  currentBranch = sel.value;
+  currentQtys = {};
+
+  showLoading('กำลังโหลดใบสั่ง...');
+  try {
+    // Load existing draft
+    const res = await api('GET', `/api/orders/${encodeURIComponent(currentBranch)}`);
+    if (res.ok) {
+      const existing = await res.json();
+      if (existing && !existing.submitted) {
+        Object.entries(existing.items||{}).forEach(([k,v]) => { if(v.qty>0) currentQtys[k]=v.qty; });
+      }
+    }
+    // Load order numbers
+    const rnRes = await api('GET', '/api/order-nums');
+    if (rnRes.ok) orderNums = await rnRes.json();
+  } catch(e) { console.error(e); }
+  hideLoading();
+
+  const orderNo = orderNums[currentBranch] || genOrderNo(currentBranch);
+  document.getElementById('order-branch-title').textContent = '📋 ใบสั่งสินค้า — '+currentBranch;
+  document.getElementById('order-info-line').textContent = 'เลขที่: '+orderNo+'  |  วันที่: '+thaiDate(today());
+  document.getElementById('topbar-sub').textContent = currentBranch;
+  document.getElementById('order-closed-msg').style.display = sysState.order_open?'none':'block';
+  document.getElementById('btn-admin-login').style.display='none';
+
+  buildProductTables();
+  showScreen('screen-order');
+}
+
+// ─── PRODUCT TABLES ───────────────────────────────────────────────────
+function buildProductTables() {
+  ['WH-2','WH-3','WH-4'].forEach(wh => {
+    const items = PRODUCTS.filter(p=>p.wh===wh);
+    document.getElementById('wh-'+wh).innerHTML = buildTable(items);
+  });
+  updateOrderSummary();
+}
+
+function buildTable(items) {
+  const rows = items.map(p => {
+    const qty = currentQtys[p.code]||'';
+    const hv = qty>0?'has-value':'';
+    const price = p.price>0?'฿'+fmt(p.price):'-';
+    return `<tr>
+      <td style="color:#94a3b8;font-size:12px">${p.no}</td>
+      <td style="font-family:monospace;font-size:12px;color:#374151">${p.code}</td>
+      <td>${p.name}</td>
+      <td style="color:var(--gray);text-align:center">${p.unit}</td>
+      <td style="text-align:right;color:var(--gray)">${price}</td>
+      <td style="text-align:center">
+        <input type="number" min="0" class="qty-input ${hv}" id="qty_${p.code}" value="${qty}"
+          oninput="onQtyChange('${p.code}',this)" onchange="onQtyChange('${p.code}',this)">
+      </td>
+      <td style="text-align:right;font-weight:600" id="rt_${p.code}">${qty>0&&p.price>0?'฿'+fmt(qty*p.price):'-'}</td>
+    </tr>`;
+  }).join('');
+  return `<table><thead><tr>
+    <th style="width:40px">#</th><th>รหัส</th><th>รายการสินค้า</th>
+    <th style="text-align:center">หน่วย</th><th style="text-align:right">ราคา/หน่วย</th>
+    <th style="text-align:center;width:100px">จำนวนสั่ง</th>
+    <th style="text-align:right;width:110px">รวมราคา</th>
+  </tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function onQtyChange(code, el) {
+  const val = parseFloat(el.value)||0;
+  if (val>0) { currentQtys[code]=val; el.classList.add('has-value'); }
+  else { delete currentQtys[code]; el.classList.remove('has-value'); el.value=''; }
+  const p=PRODUCTS.find(x=>x.code===code);
+  const td=document.getElementById('rt_'+code);
+  if(td&&p) td.textContent = val>0&&p.price>0?'฿'+fmt(val*p.price):'-';
+  updateOrderSummary();
+  saveDraftDebounced();
+}
+
+function updateOrderSummary() {
+  const cnt = Object.keys(currentQtys).length;
+  let total=0;
+  Object.entries(currentQtys).forEach(([code,qty])=>{ const p=PRODUCTS.find(x=>x.code===code); if(p&&p.price>0) total+=qty*p.price; });
+  document.getElementById('order-item-count').textContent=cnt+' รายการ';
+  document.getElementById('order-total').textContent='฿'+fmt(total);
+}
+
+let draftTimer = null;
+function saveDraftDebounced() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(saveDraft, 800);
+}
+
+async function saveDraft() {
+  if (!currentBranch) return;
+  const items = {};
+  Object.entries(currentQtys).forEach(([code,qty])=>{ items[code]={qty}; });
+  const orderNo = orderNums[currentBranch]||genOrderNo(currentBranch);
+  try {
+    await api('POST',`/api/orders/${encodeURIComponent(currentBranch)}`,{
+      orderNo, date:today(), items, note:'', submitted:false
+    });
+  } catch(e){}
+}
+
+function switchWH(wh, btn) {
+  document.querySelectorAll('#wh-tabs .tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('wh-'+wh).classList.add('active');
+}
+
+function clearOrderForm() {
+  if (!confirm('ล้างข้อมูลการสั่งทั้งหมดในใบนี้ใช่ไหม?')) return;
+  currentQtys={};
+  buildProductTables();
+  saveDraft();
+}
+
+// ─── SUBMIT ───────────────────────────────────────────────────────────
+function submitOrder() {
+  if (!sysState.order_open) { alert('ขณะนี้ปิดรับออเดอร์ชั่วคราว กรุณาติดต่อ Admin'); return; }
+  if (Object.keys(currentQtys).length===0) { alert('กรุณากรอกจำนวนสินค้าอย่างน้อย 1 รายการ'); return; }
+  let w2=0,w3=0,w4=0,total=0;
+  Object.entries(currentQtys).forEach(([code,qty])=>{
+    const p=PRODUCTS.find(x=>x.code===code); if(!p) return;
+    if(p.wh==='WH-2')w2++; if(p.wh==='WH-3')w3++; if(p.wh==='WH-4')w4++;
+    if(p.price>0) total+=qty*p.price;
+  });
+  const orderNo = orderNums[currentBranch]||genOrderNo(currentBranch);
+  document.getElementById('confirm-content').innerHTML=`
+    <div style="background:#f8fafc;border-radius:8px;padding:14px;margin-bottom:12px">
+      <div style="margin-bottom:6px"><b>สาขา:</b> ${currentBranch}</div>
+      <div style="margin-bottom:6px"><b>เลขที่ใบสั่ง:</b> ${orderNo}</div>
+      <div style="margin-bottom:6px"><b>วันที่:</b> ${thaiDate(today())}</div>
+      <div style="margin-bottom:6px"><b>รายการทั้งหมด:</b> ${Object.keys(currentQtys).length} รายการ
+        ${w2>0?`<span class="tag tag-wh2" style="margin-left:4px">WH-2: ${w2}</span>`:''}
+        ${w3>0?`<span class="tag tag-wh3" style="margin-left:4px">WH-3: ${w3}</span>`:''}
+        ${w4>0?`<span class="tag tag-wh4" style="margin-left:4px">WH-4: ${w4}</span>`:''}
+      </div>
+      <div style="font-size:16px;font-weight:700;color:#059669;margin-top:8px">มูลค่ารวม: ฿${fmt(total)}</div>
+    </div>
+    <div class="form-group">
+      <label>หมายเหตุ (ถ้ามี)</label>
+      <input type="text" id="order-note-input" placeholder="หมายเหตุสำหรับออเดอร์นี้">
+    </div>`;
+  openModal('modal-confirm');
+}
+
+async function confirmSubmitOrder() {
+  const btn = document.getElementById('btn-confirm-submit');
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span> กำลังส่ง...';
+  const orderNo = orderNums[currentBranch]||genOrderNo(currentBranch);
+  const note = document.getElementById('order-note-input').value;
+  const items={};
+  Object.entries(currentQtys).forEach(([code,qty])=>{ items[code]={qty}; });
+  try {
+    await api('POST',`/api/orders/${encodeURIComponent(currentBranch)}`,{
+      orderNo, date:today(), items, note, submitted:true
+    });
+    closeModal('modal-confirm');
+    // Success screen
+    let w2I=[],w3I=[],w4I=[],total=0;
+    Object.entries(currentQtys).forEach(([code,qty])=>{
+      const p=PRODUCTS.find(x=>x.code===code); if(!p) return;
+      if(p.wh==='WH-2')w2I.push({...p,qty});
+      if(p.wh==='WH-3')w3I.push({...p,qty});
+      if(p.wh==='WH-4')w4I.push({...p,qty});
+      if(p.price>0) total+=qty*p.price;
+    });
+    document.getElementById('success-msg').textContent=`สาขา ${currentBranch} | เลขที่: ${orderNo} | วันที่ ${thaiDate(today())}`;
+    const renderGrp=(title,items)=>{
+      if(!items.length) return '';
+      return `<div style="margin-bottom:6px;font-weight:700">${title} (${items.length} รายการ)</div>
+      <table style="width:100%;font-size:13px;margin-bottom:12px">
+        ${items.map(p=>`<tr><td style="padding:2px 4px;color:#64748b">${p.code}</td><td style="padding:2px 4px">${p.name}</td><td style="padding:2px 4px;text-align:center;font-weight:700">${p.qty} ${p.unit}</td></tr>`).join('')}
+      </table>`;
+    };
+    document.getElementById('success-summary').innerHTML =
+      renderGrp('🗄️ WH-2 ของแห้ง',w2I)+renderGrp('❄️ WH-3 ห้องเย็น',w3I)+renderGrp('🍱 WH-4 แปรรูป',w4I)+
+      `<div style="text-align:right;font-weight:800;color:#059669;font-size:15px;border-top:1px solid #e2e8f0;padding-top:8px">มูลค่ารวม: ฿${fmt(total)}</div>`;
+    showScreen('screen-success');
+  } catch(e) {
+    alert('เกิดข้อผิดพลาด: '+e.message);
+  }
+  btn.disabled=false; btn.innerHTML='ส่งออเดอร์';
+}
+
+function printPage() { window.print(); }
+
+// ─── ADMIN ────────────────────────────────────────────────────────────
+function showAdminLogin() {
+  if (isAdmin) { showAdminDashboard(); return; }
+  document.getElementById('admin-pass-input').value='';
+  document.getElementById('admin-login-error').style.display='none';
+  openModal('modal-admin-login');
+  setTimeout(()=>document.getElementById('admin-pass-input').focus(),100);
+}
+
+async function doAdminLogin() {
+  const btn=document.getElementById('btn-do-login');
+  const pass=document.getElementById('admin-pass-input').value;
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span>';
+  try {
+    const res = await api('POST','/api/admin/login',{password:pass});
+    if (res.ok) {
+      adminPass=pass; isAdmin=true;
+      closeModal('modal-admin-login');
+      document.getElementById('btn-admin-login').style.display='none';
+      document.getElementById('btn-admin-logout').style.display='inline-flex';
+      showAdminDashboard();
+    } else {
+      const d=await res.json();
+      document.getElementById('admin-login-error').textContent=d.error||'รหัสผ่านไม่ถูกต้อง';
+      document.getElementById('admin-login-error').style.display='block';
+    }
+  } catch(e) {
+    document.getElementById('admin-login-error').textContent='เชื่อมต่อไม่ได้';
+    document.getElementById('admin-login-error').style.display='block';
+  }
+  btn.disabled=false; btn.innerHTML='เข้าสู่ระบบ';
+}
+
+function adminLogout() {
+  isAdmin=false; adminPass='';
+  document.getElementById('btn-admin-logout').style.display='none';
+  document.getElementById('btn-admin-login').style.display='inline-flex';
+  goHome();
+}
+
+async function showAdminDashboard() {
+  showLoading('กำลังโหลดข้อมูล Admin...');
+  try {
+    const [stateRes, ordersRes, numsRes] = await Promise.all([
+      api('GET','/api/state'),
+      api('GET','/api/orders'),
+      api('GET','/api/order-nums')
+    ]);
+    sysState = await stateRes.json();
+    allOrders = await ordersRes.json();
+    orderNums = await numsRes.json();
+  } catch(e) { alert('โหลดข้อมูลไม่สำเร็จ: '+e.message); }
+  hideLoading();
+  showScreen('screen-admin');
+  document.getElementById('topbar-sub').textContent='🔐 Admin Dashboard';
+  document.getElementById('btn-admin-login').style.display='none';
+  document.getElementById('admin-remark').value=sysState.remark||'';
+  renderAdminStats();
+  renderBranchOrders();
+  renderOrderNums();
+  renderSummaryTable();
+  updateOrderButtons();
+}
+
+function updateOrderButtons() {
+  document.getElementById('btn-open-orders').style.opacity=sysState.order_open?'0.5':'1';
+  document.getElementById('btn-close-orders').style.opacity=sysState.order_open?'1':'0.5';
+}
+
+async function setOrderStatus(open) {
+  try { await api('POST','/api/state',{order_open:open}); }
+  catch(e) { alert('บันทึกไม่สำเร็จ'); return; }
+  sysState.order_open=open; updateTopbar(); updateOrderButtons();
+}
+
+async function saveRemark() {
+  const remark=document.getElementById('admin-remark').value;
+  try { await api('POST','/api/state',{remark}); }
+  catch(e) { alert('บันทึกไม่สำเร็จ'); return; }
+  sysState.remark=remark; updateTopbar();
+  alert('บันทึกแล้ว ✅');
+}
+
+async function clearAllOrders() {
+  if (!confirm('ล้างออเดอร์ทั้งหมดทุกสาขา ยืนยัน?')) return;
+  try { await api('DELETE','/api/orders'); }
+  catch(e) { alert('ล้างไม่สำเร็จ'); return; }
+  allOrders={}; orderNums={};
+  renderAdminStats(); renderBranchOrders(); renderOrderNums(); renderSummaryTable();
+}
+
+function renderAdminStats() {
+  const submitted=Object.values(allOrders).filter(o=>o.submitted);
+  const items=new Set(); let val=0;
+  submitted.forEach(o=>Object.entries(o.items||{}).forEach(([code,v])=>{
+    if(v.qty>0){items.add(code);const p=PRODUCTS.find(x=>x.code===code);if(p&&p.price>0)val+=v.qty*p.price;}
+  }));
+  document.getElementById('stat-orders').textContent=submitted.length+'/'+BRANCHES.length;
+  document.getElementById('stat-items').textContent=items.size;
+  document.getElementById('stat-value').textContent='฿'+(val>=1000000?(val/1000000).toFixed(1)+'M':val>=1000?(val/1000).toFixed(1)+'K':fmt(val));
+}
+
+function renderBranchOrders() {
+  let html='<table><thead><tr><th>สาขา</th><th>เลขที่ใบสั่ง</th><th>วันที่สั่ง</th><th style="text-align:center">รายการ</th><th style="text-align:right">มูลค่า</th><th>สถานะ</th><th class="no-print">Action</th></tr></thead><tbody>';
+  BRANCHES.forEach(branch=>{
+    const o=allOrders[branch];
+    const oNo=orderNums[branch]||genOrderNo(branch);
+    if(!o){
+      html+=`<tr><td>${branch}</td><td style="color:#94a3b8;font-size:12px">${oNo}</td><td>-</td><td style="text-align:center">-</td><td style="text-align:right">-</td><td><span class="status-badge s-empty">⏳ ยังไม่ส่ง</span></td><td class="no-print">-</td></tr>`;
+    } else {
+      const cnt=Object.values(o.items||{}).filter(v=>v.qty>0).length;
+      let tot=0; Object.entries(o.items||{}).forEach(([code,v])=>{const p=PRODUCTS.find(x=>x.code===code);if(p&&p.price>0)tot+=v.qty*p.price;});
+      const badge=o.submitted?'<span class="status-badge s-submitted">✅ ส่งแล้ว</span>':'<span class="status-badge s-empty">📝 ร่าง</span>';
+      const bId=branch.replace(/[^a-zA-Z0-9]/g,'_');
+      html+=`<tr><td><b>${branch}</b></td><td style="font-family:monospace;font-size:12px">${o.orderNo||oNo}</td><td>${thaiDate(o.date)}</td><td style="text-align:center;font-weight:700">${cnt}</td><td style="text-align:right;font-weight:700;color:#059669">${tot>0?'฿'+fmt(tot):'-'}</td><td>${badge}</td>
+      <td class="no-print"><button class="btn btn-gray btn-sm" onclick="printBranchOrder('${bId}')">ดู/พิมพ์</button> <button class="btn btn-danger btn-sm" onclick="deleteOrder('${branch}')">ลบ</button></td></tr>`;
+    }
+  });
+  html+='</tbody></table>';
+  document.getElementById('branch-orders-list').innerHTML=html;
+}
+
+async function deleteOrder(branch) {
+  if (!confirm('ลบออเดอร์ของ '+branch+' ใช่ไหม?')) return;
+  try { await api('DELETE',`/api/orders/${encodeURIComponent(branch)}`); }
+  catch(e) { alert('ลบไม่สำเร็จ'); return; }
+  delete allOrders[branch];
+  renderBranchOrders(); renderAdminStats(); renderSummaryTable();
+}
+
+function printBranchOrder(bId) {
+  const branch = BRANCHES.find(b=>b.replace(/[^a-zA-Z0-9]/g,'_')===bId);
+  if (!branch) return;
+  const o=allOrders[branch]; if(!o){alert('ยังไม่มีออเดอร์');return;}
+  let html=`<div style="font-family:sans-serif;padding:20px;max-width:800px">
+    <h2 style="text-align:center">ใบสั่งสินค้า</h2>
+    <table style="width:100%;margin-bottom:12px;font-size:14px">
+      <tr><td><b>สาขา:</b> ${branch}</td><td><b>เลขที่:</b> ${o.orderNo}</td></tr>
+      <tr><td><b>วันที่สั่ง:</b> ${thaiDate(o.date)}</td><td><b>ส่งเมื่อ:</b> ${o.submittedAt?new Date(o.submittedAt).toLocaleString('th-TH'):'-'}</td></tr>
+    </table>`;
+  ['WH-2','WH-3','WH-4'].forEach(wh=>{
+    const items=PRODUCTS.filter(p=>p.wh===wh&&o.items[p.code]&&o.items[p.code].qty>0);
+    if(!items.length) return;
+    const lbl={'WH-2':'WH-2 ของแห้ง','WH-3':'WH-3 ห้องเย็น','WH-4':'WH-4 แปรรูป'}[wh];
+    html+=`<h3 style="margin:12px 0 6px;color:#1e40af;border-bottom:2px solid #1e40af;padding-bottom:4px">${lbl}</h3>
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+    <tr style="background:#f1f5f9"><th style="padding:5px;border:1px solid #ddd">รหัส</th><th style="padding:5px;border:1px solid #ddd">รายการ</th><th style="padding:5px;border:1px solid #ddd;text-align:center">หน่วย</th><th style="padding:5px;border:1px solid #ddd;text-align:center">จำนวน</th><th style="padding:5px;border:1px solid #ddd;text-align:right">รวม</th></tr>`;
+    items.forEach(p=>{const qty=o.items[p.code].qty; html+=`<tr><td style="padding:4px 6px;border:1px solid #ddd;color:#64748b">${p.code}</td><td style="padding:4px 6px;border:1px solid #ddd">${p.name}</td><td style="padding:4px 6px;border:1px solid #ddd;text-align:center">${p.unit}</td><td style="padding:4px 6px;border:1px solid #ddd;text-align:center;font-weight:700">${qty}</td><td style="padding:4px 6px;border:1px solid #ddd;text-align:right">${p.price>0?'฿'+fmt(qty*p.price):'-'}</td></tr>`;});
+    html+='</table>';
+  });
+  let tot=0; Object.entries(o.items||{}).forEach(([code,v])=>{const p=PRODUCTS.find(x=>x.code===code);if(p&&p.price>0)tot+=v.qty*p.price;});
+  html+=`<div style="text-align:right;font-size:16px;font-weight:800;color:#059669;margin-top:12px;border-top:2px solid #1e40af;padding-top:8px">มูลค่ารวม: ฿${fmt(tot)}</div></div>`;
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><title>ใบสั่ง - ${branch}</title></head><body>${html}<script>window.print();<\/script></body></html>`);
+  w.document.close();
+}
+
+function renderOrderNums() {
+  const div=document.getElementById('order-nums-list');
+  div.innerHTML=BRANCHES.map(branch=>{
+    const val=orderNums[branch]||genOrderNo(branch);
+    const id='onum_'+branch.replace(/[^a-zA-Z0-9]/g,'_');
+    return `<div class="flex" style="gap:6px"><span style="font-size:13px;min-width:140px">${branch}</span><input type="text" id="${id}" value="${val}" style="flex:1;font-size:13px;padding:5px 8px"></div>`;
+  }).join('');
+}
+
+async function saveAllOrderNums() {
+  const nums={};
+  BRANCHES.forEach(branch=>{
+    const el=document.getElementById('onum_'+branch.replace(/[^a-zA-Z0-9]/g,'_'));
+    if(el) nums[branch]=el.value;
+  });
+  try { await api('POST','/api/order-nums',nums); orderNums=nums; alert('บันทึกเลขที่ใบสั่งทั้งหมดแล้ว ✅'); }
+  catch(e) { alert('บันทึกไม่สำเร็จ'); }
+}
+
+function toggleOrderNums() {
+  const s=document.getElementById('order-nums-section');
+  s.style.display=s.style.display==='none'?'':'none';
+}
+
+function renderSummaryTable() {
+  const container=document.getElementById('summary-table-container');
+  const wf=document.getElementById('summary-wh-filter').value;
+  const search=(document.getElementById('summary-search').value||'').toLowerCase();
+  const submitted=BRANCHES.filter(b=>allOrders[b]&&allOrders[b].submitted);
+  if(!submitted.length){container.innerHTML='<div class="alert alert-info">ยังไม่มีออเดอร์ที่ส่งแล้ว</div>';return;}
+  let prods=PRODUCTS;
+  if(wf!=='all') prods=prods.filter(p=>p.wh===wf);
+  if(search) prods=prods.filter(p=>p.name.toLowerCase().includes(search)||p.code.toLowerCase().includes(search));
+  prods=prods.filter(p=>submitted.some(b=>{const o=allOrders[b];return o&&o.items&&o.items[p.code]&&o.items[p.code].qty>0;}));
+  if(!prods.length){container.innerHTML='<div class="alert alert-warn">ไม่มีรายการในเงื่อนไขที่เลือก</div>';return;}
+  const whC={'WH-2':'tag-wh2','WH-3':'tag-wh3','WH-4':'tag-wh4'};
+  let html='<table><thead><tr><th>คลัง</th><th>รหัส</th><th>รายการสินค้า</th><th style="text-align:center">หน่วย</th>';
+  submitted.forEach(b=>html+=`<th style="text-align:center;min-width:110px;font-size:12px">${b}</th>`);
+  html+='<th style="text-align:center">รวม</th><th style="text-align:right">มูลค่ารวม</th></tr></thead><tbody>';
+  prods.forEach(p=>{
+    let tq=0,tv=0,cols='';
+    submitted.forEach(b=>{const o=allOrders[b];const qty=o&&o.items&&o.items[p.code]?o.items[p.code].qty:0;tq+=qty;if(p.price>0)tv+=qty*p.price;cols+=`<td style="text-align:center;font-weight:${qty>0?'700':'400'};color:${qty>0?'#1e40af':'#94a3b8'}">${qty>0?qty:'-'}</td>`;});
+    html+=`<tr><td><span class="tag ${whC[p.wh]}">${p.wh}</span></td><td style="font-family:monospace;font-size:12px;color:#64748b">${p.code}</td><td>${p.name}</td><td style="text-align:center;color:var(--gray)">${p.unit}</td>${cols}<td style="text-align:center;font-weight:800;font-size:15px;background:#f0f9ff">${tq}</td><td style="text-align:right;font-weight:700;color:#059669">${tv>0?'฿'+fmt(tv):'-'}</td></tr>`;
+  });
+  html+='</tbody></table>';
+  container.innerHTML=html;
+}
+
+function exportExcel() {
+  if(typeof XLSX==='undefined'){alert('ไม่สามารถ Export ได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต');return;}
+  const wb=XLSX.utils.book_new();
+  const submitted=BRANCHES.filter(b=>allOrders[b]&&allOrders[b].submitted);
+  // Summary sheet
+  const data=[['คลัง','รหัส','รายการสินค้า','หน่วย','ราคา/หน่วย',...submitted,'รวมทั้งหมด','มูลค่ารวม']];
+  PRODUCTS.forEach(p=>{
+    const qtys=submitted.map(b=>{const o=allOrders[b];return o&&o.items&&o.items[p.code]?o.items[p.code].qty:0;});
+    const tq=qtys.reduce((a,b)=>a+b,0); if(tq===0) return;
+    data.push([p.wh,p.code,p.name,p.unit,p.price||0,...qtys,tq,p.price>0?tq*p.price:0]);
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),'สรุปรวมทุกสาขา');
+  // Per branch
+  submitted.forEach(branch=>{
+    const o=allOrders[branch];
+    const d=[['คลัง','รหัส','รายการสินค้า','หน่วย','ราคา/หน่วย','จำนวนสั่ง','รวมราคา']];
+    let tot=0;
+    PRODUCTS.forEach(p=>{const it=o.items[p.code];if(!it||!it.qty)return;const v=p.price>0?it.qty*p.price:0;tot+=v;d.push([p.wh,p.code,p.name,p.unit,p.price||0,it.qty,v]);});
+    d.push(['','','','','','รวม',tot]);
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d),branch.length>31?branch.slice(0,31):branch);
+  });
+  // Order numbers
+  const nd=[['สาขา','เลขที่ใบสั่ง','วันที่สั่ง','สถานะ']];
+  BRANCHES.forEach(b=>{const o=allOrders[b];nd.push([b,orderNums[b]||genOrderNo(b),o?o.date:'',o&&o.submitted?'ส่งแล้ว':'ยังไม่ส่ง']);});
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(nd),'เลขที่ใบสั่ง');
+  XLSX.writeFile(wb,`WH_Orders_${today().replace(/-/g,'')}.xlsx`);
+}
+
+document.querySelectorAll('.modal-overlay').forEach(el=>el.addEventListener('click',e=>{if(e.target===el)el.classList.remove('show');}));
+document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.key==='A')showAdminLogin();});
+</script>
+</body>
+</html>
